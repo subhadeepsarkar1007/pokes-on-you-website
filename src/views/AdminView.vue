@@ -4,6 +4,12 @@
 
     <v-container class="admin-container">
       <v-card class="custom-glass-card">
+        <div class="d-flex justify-end pa-4 pb-0">
+          <v-btn color="primary" prepend-icon="mdi-calendar-multiple" @click="openDateSelector">
+            Manage unavailable dates
+          </v-btn>
+        </div>
+
         <section
           v-for="group in groupedAppointments"
           :key="group.key"
@@ -85,6 +91,43 @@
       </v-card>
     </v-container>
 
+    <v-dialog v-model="dateSelectorDialog" max-width="420">
+      <v-card class="pa-4 rounded-xl">
+        <v-card-title class="text-center">Unavailable Dates</v-card-title>
+        <v-card-text>
+          <p class="text-body-2 mb-3">Select every date that should be unavailable for booking.</p>
+          <v-date-picker
+            v-model="draftUnavailableDates"
+            multiple
+            :min="todayDate"
+            color="primary"
+            hide-title
+          />
+          <div v-if="dateSelectorError" class="text-error text-body-2 mt-3" role="alert">
+            {{ dateSelectorError }}
+          </div>
+        </v-card-text>
+        <v-card-actions class="justify-center">
+          <v-btn
+            variant="text"
+            :disabled="savingUnavailableDates"
+            @click="dateSelectorDialog = false"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="elevated"
+            :loading="savingUnavailableDates"
+            :disabled="loadingUnavailableDates || !unavailableDatesLoaded"
+            @click="saveUnavailableDates"
+          >
+            Save dates
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <v-dialog v-model="deleteDialog" max-width="340">
       <v-card class="pa-4 rounded-xl">
         <v-card-title class="text-center">Delete Entry?</v-card-title>
@@ -110,6 +153,7 @@ import {
   orderBy,
   onSnapshot,
   doc,
+  setDoc,
   getDocs,
   runTransaction,
   writeBatch,
@@ -119,6 +163,14 @@ const appointments = ref<any[]>([])
 const expandedRows = ref<string[]>([])
 const deleteDialog = ref(false)
 const selectedId = ref('')
+const dateSelectorDialog = ref(false)
+const savingUnavailableDates = ref(false)
+const loadingUnavailableDates = ref(true)
+const unavailableDatesLoaded = ref(false)
+const unavailableDates = ref<string[]>([])
+const draftUnavailableDates = ref<string[]>([])
+const dateSelectorError = ref('')
+const todayDate = new Date()
 
 const cleanupPastAppointments = async () => {
   // Get today's date at the very start of the day (00:00:00)
@@ -162,7 +214,66 @@ onMounted(() => {
     // Optional: Run cleanup automatically after data loads
     cleanupPastAppointments()
   })
+
+  onSnapshot(
+    doc(db, 'settings', 'availability'),
+    (snapshot) => {
+      const savedDates: unknown = snapshot.data()?.unavailableDates
+      unavailableDates.value = Array.isArray(savedDates)
+        ? savedDates.filter((date): date is string => isDateKey(date))
+        : []
+      loadingUnavailableDates.value = false
+      unavailableDatesLoaded.value = true
+    },
+    (error) => {
+      console.error('Error loading unavailable dates:', error)
+      dateSelectorError.value = 'Could not load unavailable dates. Please try again later.'
+      loadingUnavailableDates.value = false
+      unavailableDatesLoaded.value = false
+    },
+  )
 })
+
+const isDateKey = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+
+const getDateKeyFromPickerValue = (value: unknown): string | null => {
+  if (isDateKey(value)) return value
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return null
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const openDateSelector = () => {
+  draftUnavailableDates.value = [...unavailableDates.value]
+  dateSelectorError.value = ''
+  dateSelectorDialog.value = true
+}
+
+const saveUnavailableDates = async () => {
+  savingUnavailableDates.value = true
+  dateSelectorError.value = ''
+  const dates = [
+    ...new Set(
+      draftUnavailableDates.value
+        .map(getDateKeyFromPickerValue)
+        .filter((date): date is string => date !== null),
+    ),
+  ].sort()
+
+  try {
+    await setDoc(doc(db, 'settings', 'availability'), { unavailableDates: dates }, { merge: true })
+    unavailableDates.value = dates
+    dateSelectorDialog.value = false
+  } catch (error) {
+    console.error('Error saving unavailable dates:', error)
+    dateSelectorError.value = 'Could not save unavailable dates. Please try again.'
+  } finally {
+    savingUnavailableDates.value = false
+  }
+}
 
 const formatDate = (date: any) => {
   if (!date) return 'N/A'

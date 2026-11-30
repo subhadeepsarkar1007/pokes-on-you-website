@@ -662,18 +662,8 @@ const todayDate = new Date()
 const appointments = ref<AppointmentRecord[]>([])
 const anatomyDialog = ref(false)
 const hasSeenAnatomyWarning = ref(false)
-const unavailableDates = ref<string[]>([
-  // '2026-05-15',
-  // '2026-02-16',
-  // '2026-02-17',
-  // '2026-02-18',
-  // '2026-02-19',
-  // '2026-02-20',
-  // '2026-09-15',
-  '2026-10-02',
-  '2026-10-03',
-  '2026-10-04',
-])
+const defaultUnavailableDates = ['2026-10-02', '2026-10-03', '2026-10-04']
+const unavailableDates = ref<string[]>([...defaultUnavailableDates])
 
 const maxDate = computed(() => {
   const d = new Date()
@@ -1028,15 +1018,14 @@ const isDateAvailable = (date: unknown) => {
   const d = getAppointmentDate(date)
   if (!d) return false
 
-  // 1. FORMAT FOR UNAVAILABLE ARRAY (YYYY-MM-DD)
-  const yyyymmdd =
+  const dateKey =
     d.getFullYear() +
     '-' +
     String(d.getMonth() + 1).padStart(2, '0') +
     '-' +
     String(d.getDate()).padStart(2, '0')
 
-  if (unavailableDates.value.includes(yyyymmdd)) {
+  if (unavailableDates.value.includes(dateKey)) {
     return false
   }
 
@@ -1055,7 +1044,11 @@ const getEventColor = (date: unknown) => {
 }
 
 const formReady = computed(() => {
-  const slotValid = booking.slot && !booking.slot.includes('Closed')
+  const slotValid =
+    booking.slot &&
+    !booking.slot.includes('Closed') &&
+    booking.date &&
+    isDateAvailable(booking.date)
   return valid.value && slotValid
 })
 
@@ -1282,6 +1275,22 @@ onMounted(() => {
 
     cleanupPastAppointments()
   })
+
+  onSnapshot(
+    doc(db, 'settings', 'availability'),
+    (snapshot) => {
+      const savedDates: unknown = snapshot.data()?.unavailableDates
+      const adminUnavailableDates = Array.isArray(savedDates)
+        ? savedDates.filter(
+            (date): date is string => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date),
+          )
+        : []
+      unavailableDates.value = [...new Set([...defaultUnavailableDates, ...adminUnavailableDates])]
+    },
+    (error) => {
+      console.error('Error loading unavailable dates:', error)
+    },
+  )
 })
 </script>
 
