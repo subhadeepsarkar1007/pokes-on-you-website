@@ -4,7 +4,7 @@
 
     <v-container class="admin-container">
       <v-card class="custom-glass-card">
-        <div class="d-flex justify-end pa-4 pb-0">
+        <div class="date-management-toolbar">
           <v-btn color="primary" prepend-icon="mdi-calendar-multiple" @click="openDateSelector">
             Manage unavailable dates
           </v-btn>
@@ -91,18 +91,22 @@
       </v-card>
     </v-container>
 
-    <v-dialog v-model="dateSelectorDialog" max-width="420">
-      <v-card class="pa-4 rounded-xl">
+    <v-dialog v-model="dateSelectorDialog" max-width="460">
+      <v-card class="date-selector-card rounded-xl">
         <v-card-title class="text-center">Unavailable Dates</v-card-title>
         <v-card-text>
-          <p class="text-body-2 mb-3">Select every date that should be unavailable for booking.</p>
-          <v-date-picker
-            v-model="draftUnavailableDates"
-            multiple
-            :min="todayDate"
-            color="primary"
-            hide-title
-          />
+          <p class="text-body-2 text-center mb-3">
+            Select every date that should be unavailable for booking.
+          </p>
+          <div class="date-picker-container">
+            <v-date-picker
+              v-model="draftUnavailableDates"
+              multiple
+              :min="todayDate"
+              color="primary"
+              hide-title
+            />
+          </div>
           <div v-if="dateSelectorError" class="text-error text-body-2 mt-3" role="alert">
             {{ dateSelectorError }}
           </div>
@@ -402,6 +406,22 @@ const deleteEntry = async () => {
   max-width: 100%;
   padding: 16px;
   padding-bottom: 100px;
+}
+
+.date-management-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  padding: 16px 16px 4px;
+}
+
+.date-selector-card {
+  padding: 16px;
+}
+
+.date-picker-container {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 :deep(.v-data-table-header) {
