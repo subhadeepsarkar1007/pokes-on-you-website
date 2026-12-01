@@ -3,13 +3,17 @@
     <div class="secondary-bg-abs" aria-hidden="true"></div>
 
     <v-container class="admin-container">
-      <v-card class="custom-glass-card">
-        <div class="date-management-toolbar">
-          <v-btn color="primary" prepend-icon="mdi-calendar-multiple" @click="openDateSelector">
-            Manage unavailable dates
-          </v-btn>
-        </div>
+      <div class="date-management-toolbar">
+        <v-btn
+          class="date-management-button"
+          color="primary"
+          @click="openDateSelector"
+        >
+          Manage Available Dates
+        </v-btn>
+      </div>
 
+      <v-card class="custom-glass-card">
         <section
           v-for="group in groupedAppointments"
           :key="group.key"
@@ -91,9 +95,12 @@
       </v-card>
     </v-container>
 
-    <v-dialog v-model="dateSelectorDialog" max-width="460">
+    <v-dialog
+      v-model="dateSelectorDialog"
+      width="calc(100vw - 8px)"
+      max-width="480"
+    >
       <v-card class="date-selector-card rounded-xl">
-        <v-card-title class="text-center">Unavailable Dates</v-card-title>
         <v-card-text>
           <p class="text-body-2 text-center mb-3">
             Select every date that should be unavailable for booking.
@@ -410,18 +417,55 @@ const deleteEntry = async () => {
 
 .date-management-toolbar {
   display: flex;
-  justify-content: flex-start;
-  padding: 16px 16px 4px;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+  padding: 0 12px;
+}
+
+.date-management-button {
+  width: 100%;
+  max-width: 240px;
 }
 
 .date-selector-card {
-  padding: 16px;
+  width: 100%;
+  padding: 8px;
 }
 
 .date-picker-container {
   display: flex;
   justify-content: center;
   width: 100%;
+  min-width: 0;
+}
+
+.date-picker-container :deep(.v-date-picker) {
+  width: 100% !important;
+}
+
+.date-picker-container :deep(.v-date-picker-month__day--selected .v-btn) {
+  background-color: #b22220 !important;
+  color: #fff !important;
+}
+
+.date-selector-card :deep(.v-card-text) {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+@media (max-width: 400px) {
+  .date-picker-container :deep(.v-date-picker-month) {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .date-picker-container :deep(.v-date-picker-month__days) {
+    column-gap: 2px;
+  }
+
+  .date-picker-container :deep(.v-date-picker-month__day) {
+    width: clamp(28px, calc((100vw - 50px) / 7), 40px);
+  }
 }
 
 :deep(.v-data-table-header) {
