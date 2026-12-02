@@ -43,7 +43,7 @@
   background: #837694;
   color: #fff;
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .offer-marquee__track {
