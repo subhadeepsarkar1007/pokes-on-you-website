@@ -1,13 +1,18 @@
 <template>
   <v-app :style="appStyle">
-    <v-app-bar app color="transparent" elevation="0" flat class="top-nav-bar">
-      <v-btn icon @click="drawer = !drawer" aria-label="Menu" class="hamburger-btn">
-        <span class="hamburger" :class="{ 'is-open': drawer }" aria-hidden="true">
-          <span></span>
-          <span></span>
-          <span></span>
-        </span>
-      </v-btn>
+    <v-app-bar app height="104" color="transparent" elevation="0" flat class="top-nav-bar">
+      <div class="app-header">
+        <OfferMarquee />
+        <div class="app-toolbar">
+          <v-btn icon @click="drawer = !drawer" aria-label="Menu" class="hamburger-btn">
+            <span class="hamburger" :class="{ 'is-open': drawer }" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </v-btn>
+        </div>
+      </div>
     </v-app-bar>
 
     <v-navigation-drawer
@@ -64,6 +69,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import OfferMarquee from './components/OfferMarquee.vue'
 import { allowNavigation } from './router/index'
 
 const drawer = ref(false)
@@ -143,6 +149,27 @@ const handleNavClick = () => {
 /* 4. Navigation Bar & Hamburger */
 .top-nav-bar {
   z-index: 10001 !important;
+  height: 104px !important;
+}
+
+:deep(.top-nav-bar .v-toolbar__content) {
+  display: block;
+  height: 104px !important;
+  padding: 0;
+}
+
+.app-header {
+  display: flex;
+  width: 100%;
+  height: 104px;
+  flex-direction: column;
+}
+
+.app-toolbar {
+  display: flex;
+  height: 64px;
+  flex: 0 0 64px;
+  align-items: center;
 }
 
 .hamburger-btn {

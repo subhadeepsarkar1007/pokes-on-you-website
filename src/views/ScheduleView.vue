@@ -362,8 +362,8 @@
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="jewelryGalleryDialog" max-width="1000" scrollable>
-      <v-card class="glass-card pa-6">
+    <v-dialog v-model="jewelryGalleryDialog" width="95%" max-width="1000" scrollable>
+      <v-card class="glass-card pa-3 pa-sm-6 gallery-dialog-card">
         <h3 class="text-center mb-4 menu-title">Jewellery Gallery</h3>
         <v-divider class="mb-4"></v-divider>
         <v-card-text class="pa-0 gallery-dialog-content">
@@ -1585,8 +1585,17 @@ onMounted(() => {
 }
 
 .gallery-dialog-content {
+  width: 100%;
+  min-width: 0;
   max-height: 70vh;
   overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.gallery-dialog-card {
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .animate-in {
