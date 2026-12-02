@@ -130,9 +130,9 @@
           <div class="guideline-number">07</div>
           <div class="guideline-body">
             <h3>Piercing Limitations</h3>
-            <p>A maximum of 3 piercings will be performed in one sitting per person. For ear cartilage, only one ear
-              will be
-              pierced per sitting. Wait at least 2 months before piercing the other ear.</p>
+            <p>A maximum of 3 piercings will be performed in one sitting per person, except that up to 4 lobe
+              piercings (two pairs) may be chosen. For ear cartilage, only one ear will be pierced per sitting. Wait
+              at least 2 months before piercing the other ear.</p>
           </div>
         </div>
 

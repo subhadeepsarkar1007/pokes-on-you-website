@@ -184,7 +184,9 @@
                   :id="'pair-' + index + '-' + sIdx"
                   v-model="sel.isPair"
                   class="styled-checkbox"
-                  :disabled="!sel.isPair && getTotalWeight(index) >= 3"
+                  :disabled="
+                    !sel.isPair && getTotalWeight(index) >= getMaxPiercingWeight(p.selections)
+                  "
                 />
                 <label :for="'pair-' + index + '-' + sIdx" class="pair-label">Pair</label>
               </div>
@@ -503,9 +505,9 @@
               <strong>Piercing Limitations</strong>
               <ul class="pl-3">
                 <li>
-                  A maximum of 3 piercings will be performed in one sitting per person. For ear
-                  cartilage, only one ear will be pierced per sitting. Wait at least 2 months before
-                  piercing the other ear.
+                  A maximum of 3 piercings will be performed in one sitting per person, except that
+                  up to 4 lobe piercings (two pairs) may be chosen. For ear cartilage, only one ear
+                  will be pierced per sitting. Wait at least 2 months before piercing the other ear.
                 </li>
               </ul>
             </li>
@@ -628,7 +630,12 @@ import {
   Timestamp,
 } from 'firebase/firestore'
 
-type PiercingOption = { label: string; price?: number; isConsultation?: boolean }
+type PiercingOption = {
+  label: string
+  price?: number
+  isConsultation?: boolean
+  isLobe?: boolean
+}
 type PiercingSelection = { piercing: PiercingOption | null; isPair: boolean }
 type Piercee = { name: string; selections: PiercingSelection[] }
 type AppointmentDate = Date | string | number | { toDate: () => Date } | null
@@ -697,7 +704,7 @@ const rules = {
 
 const piercingOptions: PiercingOption[] = [
   { label: 'Consultation/Downsize', isConsultation: true },
-  { label: 'Lobe (₹500)', price: 500 },
+  { label: 'Lobe (₹500)', price: 500, isLobe: true },
   { label: 'Nose (₹500)', price: 500 },
   { label: 'Helix (₹700)', price: 700 },
   { label: 'Vertical Helix (₹700)', price: 700 },
@@ -760,6 +767,7 @@ const getPiercingOptions = (pIndex: number, sIndex: number) => {
       : 1
     : 0
   const weightWithoutCurrent = getTotalWeight(pIndex) - currentWeight
+  const selectionsWithoutCurrent = selections.filter((_, index) => index !== sIndex)
   const consultationSelectedElsewhere = selections.some(
     (sel, index) => index !== sIndex && isConsultationService(sel.piercing),
   )
@@ -769,7 +777,15 @@ const getPiercingOptions = (pIndex: number, sIndex: number) => {
     props: {
       disabled:
         (option.isConsultation && consultationSelectedElsewhere) ||
-        (!option.isConsultation && weightWithoutCurrent >= 3),
+        (!option.isConsultation &&
+          weightWithoutCurrent +
+            (isRealPiercingService(option) ? (selections[sIndex]?.isPair ? 2 : 1) : 0) >
+            getMaxPiercingWeight([
+              ...selectionsWithoutCurrent,
+              ...(isRealPiercingService(option)
+                ? [{ piercing: option, isPair: selections[sIndex]?.isPair ?? false }]
+                : []),
+            ])),
     },
   }))
 }
@@ -778,7 +794,8 @@ const canAddSelection = (pIndex: number) => {
   const selections = booking.piercees[pIndex]?.selections ?? []
   return (
     selections.length < 4 &&
-    (getTotalWeight(pIndex) < 3 || !selections.some((sel) => isConsultationService(sel.piercing)))
+    (getTotalWeight(pIndex) < getMaxPiercingWeight(selections) ||
+      !selections.some((sel) => isConsultationService(sel.piercing)))
   )
 }
 
@@ -794,9 +811,14 @@ const onPiercingSelectionChanged = (
   )
   const currentWeight = isRealPiercingService(selection.piercing) ? (selection.isPair ? 2 : 1) : 0
   const newWeight = isRealPiercingService(service) ? (selection.isPair ? 2 : 1) : 0
+  const resultingSelections = selections.map((currentSelection) =>
+    currentSelection === selection
+      ? { ...currentSelection, piercing: service }
+      : currentSelection,
+  )
   if (
     (isConsultationService(service) && consultationAlreadySelected) ||
-    getTotalWeight(pIndex) - currentWeight + newWeight > 3
+    getTotalWeight(pIndex) - currentWeight + newWeight > getMaxPiercingWeight(resultingSelections)
   ) {
     return
   }
@@ -849,6 +871,15 @@ const parseTime = (value: string) => {
 
 const isRealPiercingService = (service: PiercingOption | null | undefined) =>
   Boolean(service) && !isConsultationService(service)
+
+const getMaxPiercingWeight = (selections: PiercingSelection[]) => {
+  const realSelections = selections.filter((selection) =>
+    isRealPiercingService(selection.piercing),
+  )
+  return realSelections.length > 0 && realSelections.every((selection) => selection.piercing?.isLobe)
+    ? 4
+    : 3
+}
 
 const getPersonDurationMinutes = (person: Pick<Piercee, 'selections'> | undefined) => {
   const selections = person?.selections ?? []
