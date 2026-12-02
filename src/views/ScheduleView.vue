@@ -68,7 +68,7 @@
                   width="52"
                   height="52"
                   cover
-                  class="selected-jewelry-thumbnail"
+                  class="selected-jewelry-thumbnail summary-jewelry-thumbnail"
                 />
               </div>
             </div>
@@ -199,9 +199,7 @@
                   :id="'pair-' + index + '-' + sIdx"
                   v-model="sel.isPair"
                   class="styled-checkbox"
-                  :disabled="
-                    !sel.isPair && getTotalWeight(index) >= getMaxPiercingWeight(p.selections)
-                  "
+                  :disabled="!canTogglePair(index, sel)"
                 />
                 <label :for="'pair-' + index + '-' + sIdx" class="pair-label">Pair</label>
               </div>
@@ -230,17 +228,6 @@
               + Add Piercing/Service
             </v-btn>
 
-            <v-textarea
-              v-model="p.jewelryComment"
-              label="Comment (optional)"
-              placeholder="Add a comment about your jewelry preferences"
-              rows="3"
-              auto-grow
-              density="compact"
-              variant="outlined"
-              hide-details
-              class="mt-4"
-            />
             <div v-if="p.selectedJewelry?.length" class="selected-jewelry-list mt-3">
               <div class="text-caption mb-1">Selected jewellery</div>
               <div class="d-flex flex-wrap ga-3">
@@ -285,6 +272,17 @@
                 >*
               </em>
             </div>
+            <v-textarea
+              v-model="p.jewelryComment"
+              label="Comment (optional)"
+              placeholder="Add a comment about your jewelry preferences"
+              rows="3"
+              auto-grow
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="mt-4"
+            />
           </div>
 
           <v-row dense>
@@ -742,6 +740,8 @@ const dateMenu = ref(false)
 const slotConflictMessage = ref('')
 const activeJewelryPierceeIndex = ref<number | null>(null)
 const MAX_SELECTED_JEWELRY = 3
+const MAX_PIERCING_ROWS = 4
+const MAX_SELECTION_ROWS = 5
 const todayDate = new Date()
 const appointments = ref<AppointmentRecord[]>([])
 const anatomyDialog = ref(false)
@@ -876,45 +876,80 @@ const hasConsultationSelection = computed(() =>
   booking.piercees.some((_, index) => hasConsultation(index)),
 )
 
-const getPiercingOptions = (pIndex: number, sIndex: number) => {
-  const selections = booking.piercees[pIndex]?.selections ?? []
-  const currentService = selections[sIndex]?.piercing
-  const currentWeight = isRealPiercingService(currentService)
-    ? selections[sIndex]?.isPair
-      ? 2
-      : 1
-    : 0
-  const weightWithoutCurrent = getTotalWeight(pIndex) - currentWeight
-  const selectionsWithoutCurrent = selections.filter((_, index) => index !== sIndex)
-  const consultationSelectedElsewhere = selections.some(
-    (sel, index) => index !== sIndex && isConsultationService(sel.piercing),
+const isRealPiercingService = (service: PiercingOption | null | undefined) =>
+  Boolean(service) && !isConsultationService(service)
+
+const getSelectionWeight = (selections: PiercingSelection[]) =>
+  selections.reduce(
+    (sum, selection) =>
+      sum +
+      (isRealPiercingService(selection.piercing) ? (selection.isPair ? 2 : 1) : 0),
+    0,
   )
 
-  return piercingOptions.map((option) => ({
-    ...option,
-    props: {
-      disabled:
-        (option.isConsultation && consultationSelectedElsewhere) ||
-        (!option.isConsultation &&
-          weightWithoutCurrent +
-            (isRealPiercingService(option) ? (selections[sIndex]?.isPair ? 2 : 1) : 0) >
-            getMaxPiercingWeight([
-              ...selectionsWithoutCurrent,
-              ...(isRealPiercingService(option)
-                ? [{ piercing: option, isPair: selections[sIndex]?.isPair ?? false }]
-                : []),
-            ])),
-    },
-  }))
+const getMaxPiercingWeight = (selections: PiercingSelection[]) => {
+  const realSelections = selections.filter((selection) =>
+    isRealPiercingService(selection.piercing),
+  )
+  return realSelections.length > 0 && realSelections.every((selection) => selection.piercing?.isLobe)
+    ? 4
+    : 3
+}
+
+const isValidSelectionCombination = (selections: PiercingSelection[]) => {
+  const consultationCount = selections.filter((selection) =>
+    isConsultationService(selection.piercing),
+  ).length
+  const hasRealPiercings = selections.some((selection) =>
+    isRealPiercingService(selection.piercing),
+  )
+  const weight = getSelectionWeight(selections)
+
+  return (
+    consultationCount <= 1 &&
+    weight <= getMaxPiercingWeight(selections) &&
+    (consultationCount === 0 ||
+      !hasRealPiercings ||
+      weight === getMaxPiercingWeight(selections))
+  )
+}
+
+const getPiercingOptions = (pIndex: number, sIndex: number) => {
+  const selections = booking.piercees[pIndex]?.selections ?? []
+  const selectionsWithoutCurrent = selections.filter((_, index) => index !== sIndex)
+  const currentSelection = selections[sIndex]
+
+  return piercingOptions.map((option) => {
+    const candidateSelections = [
+      ...selectionsWithoutCurrent,
+      {
+        piercing: option,
+        isPair: isConsultationService(option) ? false : currentSelection?.isPair ?? false,
+      },
+    ]
+
+    return {
+      ...option,
+      props: { disabled: !isValidSelectionCombination(candidateSelections) },
+    }
+  })
 }
 
 const canAddSelection = (pIndex: number) => {
   const selections = booking.piercees[pIndex]?.selections ?? []
-  return (
-    selections.length < 4 &&
-    (getTotalWeight(pIndex) < getMaxPiercingWeight(selections) ||
-      !selections.some((sel) => isConsultationService(sel.piercing)))
-  )
+  if (
+    selections.length >= MAX_SELECTION_ROWS ||
+    selections.some((selection) => !selection.piercing) ||
+    selections.some((selection) => isConsultationService(selection.piercing))
+  ) {
+    return false
+  }
+
+  const weight = getSelectionWeight(selections)
+  const maxWeight = getMaxPiercingWeight(selections)
+  return weight === maxWeight
+    ? selections.length < MAX_SELECTION_ROWS
+    : selections.length < MAX_PIERCING_ROWS
 }
 
 const onPiercingSelectionChanged = (
@@ -923,23 +958,12 @@ const onPiercingSelectionChanged = (
   service: PiercingOption | null,
 ) => {
   const selections = booking.piercees[pIndex]?.selections ?? []
-  const consultationAlreadySelected = selections.some(
-    (currentSelection) =>
-      currentSelection !== selection && isConsultationService(currentSelection.piercing),
-  )
-  const currentWeight = isRealPiercingService(selection.piercing) ? (selection.isPair ? 2 : 1) : 0
-  const newWeight = isRealPiercingService(service) ? (selection.isPair ? 2 : 1) : 0
   const resultingSelections = selections.map((currentSelection) =>
     currentSelection === selection
       ? { ...currentSelection, piercing: service }
       : currentSelection,
   )
-  if (
-    (isConsultationService(service) && consultationAlreadySelected) ||
-    getTotalWeight(pIndex) - currentWeight + newWeight > getMaxPiercingWeight(resultingSelections)
-  ) {
-    return
-  }
+  if (!isValidSelectionCombination(resultingSelections)) return
 
   selection.piercing = service
   slotConflictMessage.value = ''
@@ -948,6 +972,17 @@ const onPiercingSelectionChanged = (
   } else {
     checkAnatomyRequirement(service)
   }
+}
+
+const canTogglePair = (pIndex: number, selection: PiercingSelection) => {
+  const selections = booking.piercees[pIndex]?.selections ?? []
+  return isValidSelectionCombination(
+    selections.map((currentSelection) =>
+      currentSelection === selection
+        ? { ...currentSelection, isPair: !currentSelection.isPair }
+        : currentSelection,
+    ),
+  )
 }
 
 const grandTotal = computed(() => {
@@ -985,18 +1020,6 @@ const parseTime = (value: string) => {
   if (period === 'pm' && hour !== 12) hour += 12
   if (period === 'am' && hour === 12) hour = 0
   return hour * 60 + minute
-}
-
-const isRealPiercingService = (service: PiercingOption | null | undefined) =>
-  Boolean(service) && !isConsultationService(service)
-
-const getMaxPiercingWeight = (selections: PiercingSelection[]) => {
-  const realSelections = selections.filter((selection) =>
-    isRealPiercingService(selection.piercing),
-  )
-  return realSelections.length > 0 && realSelections.every((selection) => selection.piercing?.isLobe)
-    ? 4
-    : 3
 }
 
 const getPersonDurationMinutes = (person: Pick<Piercee, 'selections'> | undefined) => {
@@ -1102,15 +1125,6 @@ const formattedDisplayDate = computed(() => {
   })
 })
 
-const getTotalWeight = (pIndex: number) => {
-  return (
-    booking.piercees?.[pIndex]?.selections.reduce(
-      (sum, sel) => sum + (isRealPiercingService(sel.piercing) ? (sel.isPair ? 2 : 1) : 0),
-      0,
-    ) ?? 0
-  )
-}
-
 const addPiercingField = (pIndex: number) => {
   if (canAddSelection(pIndex)) {
     const piercee = booking.piercees?.[pIndex]
@@ -1124,6 +1138,8 @@ const addPiercingField = (pIndex: number) => {
 const removePiercingField = (pIndex: number, sIndex: number) => {
   const piercee = booking.piercees?.[pIndex]
   if (piercee) {
+    const resultingSelections = piercee.selections.filter((_, index) => index !== sIndex)
+    if (!isValidSelectionCombination(resultingSelections)) return
     piercee.selections.splice(sIndex, 1)
     slotConflictMessage.value = ''
   }
@@ -1648,6 +1664,10 @@ onMounted(() => {
 .selected-jewelry-thumbnail {
   border: 1px solid rgba(139, 118, 162, 0.35);
   border-radius: 8px;
+}
+
+.summary-jewelry-thumbnail {
+  flex: 0 0 52px;
 }
 
 .selected-jewelry-remove {
