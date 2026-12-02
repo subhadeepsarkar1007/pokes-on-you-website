@@ -98,7 +98,7 @@ const handleNavClick = () => {
 }
 
 .custom-drawer {
-  top: 8% !important;
+  top: 112px !important;
   margin: 0 20px !important;
   width: calc(100% - 40px) !important;
   background: rgba(255, 255, 255, 0.82) !important;
