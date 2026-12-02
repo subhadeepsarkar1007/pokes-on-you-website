@@ -32,10 +32,16 @@
       </v-row>
 
       <v-row dense>
-        <v-col v-for="(img, index) in filteredImages" :key="img" cols="4" sm="4" md="4">
+        <v-col
+          v-for="(image, index) in filteredImagesList"
+          :key="image.url"
+          cols="4"
+          sm="4"
+          md="4"
+        >
           <v-card class="ma-1 gallery-card" flat color="transparent">
             <v-img
-              :src="img"
+              :src="image.url"
               aspect-ratio="1"
               cover
               class="gallery-thumb loading-blur"
@@ -47,6 +53,33 @@
                 <div class="placeholder-skeleton"></div>
               </template>
             </v-img>
+            <v-btn
+              v-if="props.embedded"
+              :color="isSelectedUrl(image.url) ? '#6d5a82' : '#8b76a2'"
+              size="x-small"
+              variant="flat"
+              class="gallery-select-button"
+              :disabled="
+                !isSelectedUrl(image.url) &&
+                props.selectedJewelryUrls.length >= props.maxSelections
+              "
+              :aria-label="
+                isSelectedUrl(image.url)
+                  ? `Remove ${image.name} from selection`
+                  : `Add ${image.name} to selection`
+              "
+              @click.stop="toggleImageSelection(image)"
+            >
+              {{ isSelectedUrl(image.url) ? '✓' : '+' }}
+            </v-btn>
+            <v-chip
+              v-if="props.embedded && isSelectedUrl(image.url)"
+              size="x-small"
+              color="primary"
+              class="gallery-selected-badge"
+            >
+              Selected
+            </v-chip>
           </v-card>
         </v-col>
       </v-row>
@@ -92,7 +125,13 @@
               </v-img>
             </div>
           </v-card-text>
-          <v-card-text style="text-align: center">
+          <v-card-text
+            v-if="
+              selectedPrice !== null &&
+              !(props.embedded && selectedImage?.name.toLowerCase().includes('basic'))
+            "
+            style="text-align: center"
+          >
             <div>₹{{ selectedPrice }}</div>
           </v-card-text>
         </v-card>
@@ -104,7 +143,17 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, onBeforeUnmount } from 'vue'
 
-const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean
+    selectedJewelryUrls?: string[]
+    maxSelections?: number
+  }>(),
+  { embedded: false, selectedJewelryUrls: () => [], maxSelections: 3 },
+)
+const emit = defineEmits<{
+  'toggle-selection': [image: GalleryImage]
+}>()
 
 const modules = import.meta.glob('/src/assets/*.{png,jpg,jpeg,svg,gif,webp}', {
   eager: false,
@@ -232,6 +281,7 @@ const filteredImagesList = computed(() => {
 
 const filteredImages = computed(() => filteredImagesList.value.map((img) => img.url))
 const selectedPrice = computed(() => filteredImagesList.value[selectedIndex.value]?.price ?? null)
+const selectedImage = computed(() => filteredImagesList.value[selectedIndex.value])
 
 onBeforeUnmount(() => {
   if (shippingNoticeTimer) {
@@ -246,6 +296,14 @@ function toggleFilter(tag: string) {
 function open(index: number) {
   selectedIndex.value = index
   dialog.value = true
+}
+
+function isSelectedUrl(url: string) {
+  return props.selectedJewelryUrls.includes(url)
+}
+
+function toggleImageSelection(image: GalleryImage) {
+  emit('toggle-selection', image)
 }
 </script>
 
@@ -298,7 +356,7 @@ function open(index: number) {
 }
 
 .gallery-container--embedded {
-  padding: 0 !important;
+  padding: 0 16px !important;
   background: transparent !important;
 }
 
@@ -346,8 +404,34 @@ function open(index: number) {
   overflow: hidden;
 }
 
+.gallery-card {
+  position: relative;
+  overflow: visible !important;
+}
+
+.gallery-select-button {
+  position: absolute;
+  right: -5px;
+  bottom: -6px;
+  z-index: 20;
+  width: 24px;
+  min-width: 24px !important;
+  height: 24px;
+  padding: 0 !important;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+}
+
 .gallery-thumb:hover {
   transform: scale(1.02);
+}
+
+.gallery-selected-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
 }
 
 /* Hazy Loading */

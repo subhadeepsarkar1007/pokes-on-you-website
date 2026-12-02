@@ -56,6 +56,21 @@
                     .join(', ')
                 }}
               </div>
+              <div v-if="p.jewelryComment?.trim()" class="text-caption mt-1">
+                Comment: {{ p.jewelryComment }}
+              </div>
+              <div v-if="p.selectedJewelry?.length" class="d-flex flex-wrap ga-2 mt-2">
+                <v-img
+                  v-for="item in p.selectedJewelry"
+                  :key="item.url"
+                  :src="item.url"
+                  :alt="item.name"
+                  width="52"
+                  height="52"
+                  cover
+                  class="selected-jewelry-thumbnail"
+                />
+              </div>
             </div>
           </div>
 
@@ -215,11 +230,57 @@
               + Add Piercing/Service
             </v-btn>
 
+            <v-textarea
+              v-model="p.jewelryComment"
+              label="Comment (optional)"
+              placeholder="Add a comment about your jewelry preferences"
+              rows="3"
+              auto-grow
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="mt-4"
+            />
+            <div v-if="p.selectedJewelry?.length" class="selected-jewelry-list mt-3">
+              <div class="text-caption mb-1">Selected jewellery</div>
+              <div class="d-flex flex-wrap ga-3">
+                <div
+                  v-for="(item, itemIndex) in p.selectedJewelry"
+                  :key="item.url"
+                  class="selected-jewelry-item"
+                >
+                  <v-img
+                    :src="item.url"
+                    :alt="item.name"
+                    width="56"
+                    height="56"
+                    cover
+                    class="selected-jewelry-thumbnail"
+                  />
+                  <v-btn
+                    size="x-small"
+                    density="compact"
+                    color="error"
+                    class="selected-jewelry-remove"
+                    :aria-label="`Remove selected jewelry ${itemIndex + 1}`"
+                    @click="removeSelectedJewelry(index, itemIndex)"
+                  >
+                    <span aria-hidden="true">✕</span>
+                  </v-btn>
+                  <div
+                    v-if="item.price !== null && !isBasicJewelry(item)"
+                    class="text-caption text-center"
+                  >
+                    ₹{{ item.price }}
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="text-caption mt-6">
               <em>
                 *All prices include basic jewelry, based on the selected piercings. Browse the
                 jewellery gallery for other options
-                <a class="gallery-link" href="#" @click.prevent="jewelryGalleryDialog = true"
+                <a class="gallery-link" href="#" @click.prevent="openJewelryGallery(index)"
                   >here</a
                 >*
               </em>
@@ -369,8 +430,16 @@
         <h3 class="text-center mb-4 menu-title">Jewellery Gallery</h3>
         <v-divider class="mb-4"></v-divider>
         <v-card-text class="pa-0 gallery-dialog-content">
-          <GalleryView embedded />
+          <GalleryView
+            embedded
+            :selected-jewelry-urls="activeSelectedJewelryUrls"
+            :max-selections="MAX_SELECTED_JEWELRY"
+            @toggle-selection="toggleSelectedJewelry"
+          />
         </v-card-text>
+        <v-card-actions class="justify-end">
+          <v-btn variant="text" @click="jewelryGalleryDialog = false">Done</v-btn>
+        </v-card-actions>
       </v-card>
     </v-dialog>
 
@@ -637,7 +706,13 @@ type PiercingOption = {
   isLobe?: boolean
 }
 type PiercingSelection = { piercing: PiercingOption | null; isPair: boolean }
-type Piercee = { name: string; selections: PiercingSelection[] }
+type SelectedJewelry = { url: string; name: string; price: number | null }
+type Piercee = {
+  name: string
+  selections: PiercingSelection[]
+  jewelryComment?: string
+  selectedJewelry?: SelectedJewelry[]
+}
 type AppointmentDate = Date | string | number | { toDate: () => Date } | null
 type AppointmentRecord = {
   id: string
@@ -665,6 +740,8 @@ const termsConfirmed = ref(false)
 const showTermsError = ref(false)
 const dateMenu = ref(false)
 const slotConflictMessage = ref('')
+const activeJewelryPierceeIndex = ref<number | null>(null)
+const MAX_SELECTED_JEWELRY = 3
 const todayDate = new Date()
 const appointments = ref<AppointmentRecord[]>([])
 const anatomyDialog = ref(false)
@@ -686,9 +763,50 @@ const booking = reactive({
   count: 1,
   slot: '',
   piercees: [
-    { name: '', selections: [{ piercing: null as PiercingOption | null, isPair: false }] },
+    {
+      name: '',
+      selections: [{ piercing: null as PiercingOption | null, isPair: false }],
+      jewelryComment: '',
+      selectedJewelry: [] as SelectedJewelry[],
+    },
   ],
 })
+
+const activeSelectedJewelryUrls = computed(() => {
+  const index = activeJewelryPierceeIndex.value
+  return index === null
+    ? []
+    : (booking.piercees[index]?.selectedJewelry ?? []).map((item) => item.url)
+})
+
+const openJewelryGallery = (index: number) => {
+  activeJewelryPierceeIndex.value = index
+  jewelryGalleryDialog.value = true
+}
+
+const toggleSelectedJewelry = (item: SelectedJewelry) => {
+  const index = activeJewelryPierceeIndex.value
+  const piercee = index === null ? undefined : booking.piercees[index]
+  if (!piercee) return
+
+  const selectedJewelry = (piercee.selectedJewelry ??= [])
+  const existingIndex = selectedJewelry.findIndex((selected) => selected.url === item.url)
+  if (existingIndex === -1) {
+    if (selectedJewelry.length >= MAX_SELECTED_JEWELRY) return
+    selectedJewelry.push(
+      isBasicJewelry(item) ? { ...item, price: null } : item,
+    )
+  } else {
+    selectedJewelry.splice(existingIndex, 1)
+  }
+}
+
+const removeSelectedJewelry = (pierceeIndex: number, itemIndex: number) => {
+  booking.piercees[pierceeIndex]?.selectedJewelry?.splice(itemIndex, 1)
+}
+
+const isBasicJewelry = (item: Pick<SelectedJewelry, 'name'>) =>
+  item.name.toLowerCase().includes('basic')
 
 const rules = {
   required: [(v: any) => !!v || 'Field is required'],
@@ -1017,7 +1135,12 @@ const syncPiercees = (val: number) => {
   const diff = val - booking.piercees.length
   if (diff > 0) {
     for (let i = 0; i < diff; i++) {
-      booking.piercees.push({ name: '', selections: [{ piercing: null, isPair: false }] })
+      booking.piercees.push({
+        name: '',
+        selections: [{ piercing: null, isPair: false }],
+        jewelryComment: '',
+        selectedJewelry: [],
+      })
     }
   } else {
     booking.piercees.splice(val)
@@ -1160,6 +1283,8 @@ const submitForm = async () => {
       date: Timestamp.fromDate(appointmentDate),
       piercees: booking.piercees.map((person) => ({
         name: person.name,
+        jewelryComment: person.jewelryComment?.trim() || '',
+        selectedJewelry: person.selectedJewelry ?? [],
         selections: person.selections.map((selection) => ({
           piercing: selection.piercing ? { ...selection.piercing } : null,
           isPair: selection.isPair,
@@ -1513,6 +1638,30 @@ onMounted(() => {
   height: 24px;
   margin-inline-start: 2px;
   padding: 0 !important;
+}
+
+.selected-jewelry-item {
+  position: relative;
+  width: 56px;
+}
+
+.selected-jewelry-thumbnail {
+  border: 1px solid rgba(139, 118, 162, 0.35);
+  border-radius: 8px;
+}
+
+.selected-jewelry-remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 1;
+  width: 20px;
+  min-width: 20px !important;
+  height: 20px;
+  padding: 0 !important;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
 }
 
 .styled-checkbox {

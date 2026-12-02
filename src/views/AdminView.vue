@@ -70,6 +70,21 @@
                       .join(', ')
                   }}
                 </div>
+                <div v-if="p.jewelryComment?.trim()" class="text-caption pl-6 mt-1">
+                  Comment: {{ p.jewelryComment }}
+                </div>
+                <div v-if="p.selectedJewelry?.length" class="d-flex flex-wrap ga-2 pl-6 mt-2">
+                  <v-img
+                    v-for="item in p.selectedJewelry"
+                    :key="item.url"
+                    :src="item.url"
+                    :alt="item.name"
+                    width="48"
+                    height="48"
+                    cover
+                    class="selected-jewelry-thumbnail"
+                  />
+                </div>
               </div>
 
               <v-divider class="my-3"></v-divider>
