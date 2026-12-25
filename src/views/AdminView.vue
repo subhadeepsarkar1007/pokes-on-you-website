@@ -73,9 +73,12 @@
                 <div v-if="p.jewelryComment?.trim()" class="text-caption pl-6 mt-1">
                   Comment: {{ p.jewelryComment }}
                 </div>
-                <div v-if="p.selectedJewelry?.length" class="d-flex flex-wrap ga-2 pl-6 mt-2">
+                <div
+                  v-if="getPierceeSelectedJewelry(p).length"
+                  class="d-flex flex-wrap ga-2 pl-6 mt-2"
+                >
                   <v-img
-                    v-for="item in p.selectedJewelry"
+                    v-for="item in getPierceeSelectedJewelry(p)"
                     :key="item.url"
                     :src="item.url"
                     :alt="item.name"
@@ -90,8 +93,12 @@
               <v-divider class="my-3"></v-divider>
 
               <div class="d-flex flex-column gap-2">
-                <div class="text-caption d-flex align-center mb-1">{{ item.phone }}</div>
-                <div class="text-caption d-flex align-center">{{ item.email }}</div>
+                <div v-if="item.phone" class="text-caption d-flex align-center mb-1">
+                  {{ item.phone }}
+                </div>
+                <div v-if="item.email" class="text-caption d-flex align-center">
+                  {{ item.email }}
+                </div>
                 <v-btn
                   color="red-lighten-4"
                   class="text-red-darken-4 mt-4"
@@ -186,6 +193,14 @@ import {
 } from 'firebase/firestore'
 
 const appointments = ref<any[]>([])
+
+const getPierceeSelectedJewelry = (piercee: any) => {
+  const selectionJewelry =
+    piercee.selections
+      ?.map((selection: any) => selection.selectedJewelry)
+      .filter((item: any) => item) ?? []
+  return [...selectionJewelry, ...(piercee.selectedJewelry ?? [])]
+}
 const expandedRows = ref<string[]>([])
 const deleteDialog = ref(false)
 const selectedId = ref('')

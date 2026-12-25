@@ -127,12 +127,20 @@
           </v-card-text>
           <v-card-text
             v-if="
-              selectedPrice !== null &&
-              !(props.embedded && selectedImage?.name.toLowerCase().includes('basic'))
+              selectedPrice !== null ||
+              (props.scheduleMode && selectedImage?.name.toLowerCase().includes('basic'))
             "
             style="text-align: center"
           >
-            <div>₹{{ selectedPrice }}</div>
+            <div
+              :class="{ 'schedule-free-price': props.scheduleMode && isBasicImage(selectedImage) }"
+            >
+              {{
+                props.scheduleMode && isBasicImage(selectedImage)
+                  ? 'Free'
+                  : `₹${selectedPrice}`
+              }}
+            </div>
           </v-card-text>
         </v-card>
       </v-dialog>
@@ -148,8 +156,16 @@ const props = withDefaults(
     embedded?: boolean
     selectedJewelryUrls?: string[]
     maxSelections?: number
+    scheduleMode?: boolean
+    selectedPiercingKeyword?: string
   }>(),
-  { embedded: false, selectedJewelryUrls: () => [], maxSelections: 3 },
+  {
+    embedded: false,
+    selectedJewelryUrls: () => [],
+    maxSelections: 3,
+    scheduleMode: false,
+    selectedPiercingKeyword: '',
+  },
 )
 const emit = defineEmits<{
   'toggle-selection': [image: GalleryImage]
@@ -275,8 +291,46 @@ const onImgLoad = (e: Event | string | undefined) => {
 }
 
 const filteredImagesList = computed(() => {
-  if (!selectedFilter.value) return allImages.value
-  return allImages.value.filter((img) => img.name.includes(selectedFilter.value!.toLowerCase()))
+  const scheduleImages = allImages.value.filter((img) => {
+    if (!props.scheduleMode) return true
+
+    const name = img.name.toLowerCase()
+    const piercing = props.selectedPiercingKeyword
+
+    if (piercing === 'rook' || piercing === 'eyebrow') {
+      return [
+        '150basicrookeyebrow.png',
+        '180basicrookeyebrow.png',
+      ].includes(name)
+    }
+
+    if (piercing === 'vertical helix') {
+      return [
+        '150basicverticalhelix.png',
+        '180basictonguenipplebridge.png',
+      ].includes(name)
+    }
+
+    if (piercing === 'septum' || piercing === 'daith') {
+      return [
+        '150basicseptumdaith.png',
+        '180basicseptumdaith.png',
+      ].includes(name)
+    }
+
+    if (
+      ['navel', 'nipple', 'bridge', 'surface'].includes(piercing)
+    ) {
+      return false
+    }
+
+    return !['ring', 'septum', 'daith'].some((keyword) => name.includes(keyword))
+  })
+
+  if (!selectedFilter.value) return scheduleImages
+  return scheduleImages.filter((img) =>
+    img.name.includes(selectedFilter.value!.toLowerCase()),
+  )
 })
 
 const filteredImages = computed(() => filteredImagesList.value.map((img) => img.url))
@@ -304,6 +358,10 @@ function isSelectedUrl(url: string) {
 
 function toggleImageSelection(image: GalleryImage) {
   emit('toggle-selection', image)
+}
+
+function isBasicImage(image: GalleryImage | undefined) {
+  return image?.name.toLowerCase().includes('basic') ?? false
 }
 </script>
 
@@ -358,6 +416,11 @@ function toggleImageSelection(image: GalleryImage) {
 .gallery-container--embedded {
   padding: 0 16px !important;
   background: transparent !important;
+}
+
+.schedule-free-price {
+  color: #1976d2;
+  font-weight: 600;
 }
 
 /* Filter Section */
