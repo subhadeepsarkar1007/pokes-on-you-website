@@ -281,7 +281,7 @@
 
           <section v-if="currentPhase === 3" class="phase-content animate-in">
             <p class="jewelry-instruction text-caption mb-3">
-              Tap <strong>+</strong> beside a piercing or downsize to add jewellery.
+              Tap <strong>+</strong> to add jewellery, or tap a thumbnail to edit it.
             </p>
             <div
               v-for="(p, index) in booking.piercees"
@@ -325,18 +325,14 @@
                       width="52"
                       height="52"
                       cover
-                      class="selected-jewelry-thumbnail"
+                      class="selected-jewelry-thumbnail selected-jewelry-thumbnail-editable"
+                      role="button"
+                      tabindex="0"
+                      :aria-label="`Edit downsize jewellery ${itemIndex + 1}`"
+                      @click="openDownsizeJewelryGallery(index)"
+                      @keydown.enter.prevent="openDownsizeJewelryGallery(index)"
+                      @keydown.space.prevent="openDownsizeJewelryGallery(index)"
                     />
-                    <v-btn
-                      size="x-small"
-                      density="compact"
-                      color="error"
-                      class="selected-jewelry-remove"
-                      :aria-label="`Remove downsize jewellery ${itemIndex + 1}`"
-                      @click="removeDownsizeJewelry(index, itemIndex)"
-                    >
-                      <span aria-hidden="true">✕</span>
-                    </v-btn>
                   </div>
                 </div>
               </div>
@@ -357,18 +353,34 @@
                     height="52"
                     cover
                     class="selected-jewelry-thumbnail"
+                    :class="{
+                      'selected-jewelry-thumbnail-editable':
+                        canChooseJewelryForPiercing(sel.piercing),
+                    }"
+                    :role="
+                      canChooseJewelryForPiercing(sel.piercing) ? 'button' : undefined
+                    "
+                    :tabindex="
+                      canChooseJewelryForPiercing(sel.piercing) ? 0 : undefined
+                    "
+                    :aria-label="
+                      canChooseJewelryForPiercing(sel.piercing)
+                        ? `Edit jewellery for ${sel.piercing?.label}`
+                        : undefined
+                    "
+                    @click="
+                      canChooseJewelryForPiercing(sel.piercing) &&
+                      openJewelryGallery(index, sIdx)
+                    "
+                    @keydown.enter.prevent="
+                      canChooseJewelryForPiercing(sel.piercing) &&
+                      openJewelryGallery(index, sIdx)
+                    "
+                    @keydown.space.prevent="
+                      canChooseJewelryForPiercing(sel.piercing) &&
+                      openJewelryGallery(index, sIdx)
+                    "
                   />
-                  <v-btn
-                    v-if="!isFixedJewelryPiercing(sel.piercing)"
-                    size="x-small"
-                    density="compact"
-                    color="error"
-                    class="selected-jewelry-remove"
-                    :aria-label="`Remove jewellery for ${sel.piercing?.label}`"
-                    @click="removeSelectedJewelry(index, sIdx)"
-                  >
-                    <span aria-hidden="true">✕</span>
-                  </v-btn>
                 </div>
                 <v-btn
                   v-else-if="canChooseJewelryForPiercing(sel.piercing)"
@@ -943,22 +955,15 @@ const activePiercingKeyword = computed(() => {
 
 const canChooseJewelryForPiercing = (service: PiercingOption | null) => {
   const label = service?.label.toLowerCase() ?? ''
-  return ![
-    'navel',
-    'nipple',
-    'bridge',
-    'surface',
-  ].some((keyword) => label.includes(keyword))
-}
-
-const isFixedJewelryPiercing = (service: PiercingOption | null) => {
-  const label = service?.label.toLowerCase() ?? ''
-  return ['tongue', 'nipple', 'bridge', 'industrial'].some((keyword) =>
+  return !['navel', 'nipple', 'bridge', 'industrial', 'surface', 'tongue'].some((keyword) =>
     label.includes(keyword),
   )
 }
 
 const openJewelryGallery = (pierceeIndex: number, selectionIndex: number) => {
+  const selection = booking.piercees[pierceeIndex]?.selections[selectionIndex]
+  if (!selection || !canChooseJewelryForPiercing(selection.piercing)) return
+
   activeJewelryTarget.value = { pierceeIndex, selectionIndex, mode: 'piercing' }
   jewelryGalleryDialog.value = true
 }
@@ -989,20 +994,8 @@ const toggleSelectedJewelry = (item: SelectedJewelry) => {
   }
 
   const selection = booking.piercees[target.pierceeIndex]?.selections[target.selectionIndex]
-  if (!selection) return
-  selection.selectedJewelry =
-    selection.selectedJewelry?.url === item.url
-      ? null
-      : normalizedItem
-}
-
-const removeSelectedJewelry = (pierceeIndex: number, selectionIndex: number) => {
-  const selection = booking.piercees[pierceeIndex]?.selections[selectionIndex]
-  if (selection) selection.selectedJewelry = null
-}
-
-const removeDownsizeJewelry = (pierceeIndex: number, itemIndex: number) => {
-  booking.piercees[pierceeIndex]?.selectedJewelry?.splice(itemIndex, 1)
+  if (!selection || !canChooseJewelryForPiercing(selection.piercing)) return
+  selection.selectedJewelry = selection.selectedJewelry?.url === item.url ? null : normalizedItem
 }
 
 const isBasicJewelry = (item: Pick<SelectedJewelry, 'name'>) =>
@@ -1195,6 +1188,8 @@ const onPiercingSelectionChanged = (
             name: '150basicverticalhelix.png',
             price: null,
           }
+      : label.includes('surface')
+        ? null
       : label.includes('tongue') ||
           label.includes('nipple') ||
           label.includes('bridge') ||
@@ -1204,7 +1199,7 @@ const onPiercingSelectionChanged = (
             name: '180basictonguenipplebridge.png',
             price: null,
           }
-      : service && !label.includes('navel') && !label.includes('surface')
+      : service && !label.includes('navel')
         ? {
             url: basicConchTragusDefault,
             name: '120basicconchtragusupperlobetraditionalhelixforwardhelixflatnoselabret.png',
@@ -2024,22 +2019,12 @@ onMounted(() => {
   border-radius: 8px;
 }
 
-.summary-jewelry-thumbnail {
-  flex: 0 0 52px;
+.selected-jewelry-thumbnail-editable {
+  cursor: pointer;
 }
 
-.selected-jewelry-remove {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  z-index: 1;
-  width: 20px;
-  min-width: 20px !important;
-  height: 20px;
-  padding: 0 !important;
-  border-radius: 50%;
-  font-size: 11px;
-  line-height: 1;
+.summary-jewelry-thumbnail {
+  flex: 0 0 52px;
 }
 
 .styled-checkbox {
